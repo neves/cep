@@ -407,18 +407,25 @@ via.oninput=()=>{
  resultados.replaceChildren();
  const q=normal(via.value);
  if(q.length<2){aviso.textContent='Digite pelo menos dois caracteres.';return}
- const termos=q.split(' '),exatos=[],outros=[];
+ const termos=q.split(' '),grupos=[[],[],[],[]];
+ let total=0,exatos=0;
  for(const r of enderecos){
-  if(r.rua===q)exatos.push(r);
-  else if(termos.every(t=>r.chave.includes(t)))outros.push(r);
+  if(!termos.every(t=>r.chave.includes(t)))continue;
+  total++;
+  // Priorizar o nome da via antes de correspondências no bairro ou trecho.
+  const ordem=r.rua===q?0:(' '+r.rua).includes(' '+q)?1:termos.every(t=>r.rua.includes(t))?2:3;
+  if(ordem===0)exatos++;
+  if(grupos[ordem].length<8)grupos[ordem].push(r);
  }
- const itens=exatos.length?exatos:outros;
- if(itens.length>8){aviso.textContent='Muitos resultados. Acrescente outra palavra, bairro ou trecho.';return}
- for(const r of itens)opcao(resultados,r.texto,()=>{
+ if(exatos)total=exatos;
+ for(const r of exatos?grupos[0]:grupos.flat().slice(0,8))opcao(resultados,r.texto,()=>{
   campo.value=formato(r.cep);atualizar();painel.open=false;campo.focus();
  });
  limitarLista(resultados);
- aviso.textContent=!itens.length?'Nenhum endereço encontrado.':resultados.children.length<itens.length?'Refine para ver outras opções.':'Confira o trecho e selecione o CEP.';
+ const visiveis=resultados.childElementCount;
+ aviso.textContent=!total?'Nenhum endereço encontrado.':visiveis<total?
+  'Exibindo '+visiveis+' de '+total.toLocaleString('pt-BR')+'. Digite mais uma palavra ou o bairro para refinar.':
+  'Confira o trecho e selecione o CEP.';
 };
 
 }
