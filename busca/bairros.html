@@ -8,6 +8,10 @@ input,button{font:inherit;width:100%;box-sizing:border-box;padding:14px;backgrou
 input{font:26px monospace;border-radius:10px}button{overflow-wrap:anywhere;text-align:left;cursor:pointer;border-radius:6px;margin:2px 0}
 button:hover,button:focus,input:focus{outline:2px solid #168575}button:after{content:'↗';float:right;color:#28685b;font-size:.85rem}
 p{line-height:1.5}
+@media(min-width: 900px){
+ main{max-width:52rem;margin:2vh auto}
+ #lista button,#opcoes button,#bairros button,#resultados button{padding:6px 12px}
+}
 </style>
 <main><small>BAIRROS SOB DEMANDA · BRASIL</small><label for="cep">Digite o CEP</label>
 <input id="cep" inputmode="numeric" autocomplete="off" placeholder="00000-000" disabled>
@@ -250,7 +254,10 @@ async function pacotes(delta,cidade,abrir,{arquivo:url,meta,total,bytes:comprime
 
 const campo=document.querySelector('input'),lista=document.querySelector('#lista'),status=document.querySelector('p');
 const formato=k=>String(k).padStart(8,'0').replace(/^(.....)/,'$1-');
+const desktop=matchMedia('(min-width: 900px)');
+const maxSugestoes=()=>desktop.matches?12:8;
 function limitarLista(destino){
+ if(desktop.matches)return;
  const limite=Math.max(96,innerHeight*.45);
  let altura=0;
  for(const b of [...destino.children]){
@@ -281,7 +288,7 @@ async function iniciar(){
   }
   const p=v.replace('-','');
   const completo=p.length===8;
-  const itens=completo?(busca.existe(+p)?[+p]:[]):busca.sugerir(p);
+  const itens=completo?(busca.existe(+p)?[+p]:[]):busca.sugerir(p,maxSugestoes());
   if(!itens.length){status.textContent=completo?'CEP ausente da base.':'Nenhum CEP com esse prefixo.';return}
   const partes={};
   const local=k=>[partes.r?.get(k),partes.c?.get(k),partes.b?.get(k)||bairro(k),cidade(k)].filter(Boolean).join(' · ');

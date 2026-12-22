@@ -8,6 +8,10 @@ input,button{font:inherit;width:100%;box-sizing:border-box;padding:14px;backgrou
 input{font:26px monospace;border-radius:10px}button{overflow-wrap:anywhere;text-align:left;cursor:pointer;border-radius:6px;margin:2px 0}
 button:hover,button:focus,input:focus{outline:2px solid #168575}button:after{content:'↗';float:right;color:#28685b;font-size:.85rem}
 p{line-height:1.5}
+@media(min-width: 900px){
+ main{max-width:52rem;margin:2vh auto}
+ #lista button,#opcoes button,#bairros button,#resultados button{padding:6px 12px}
+}
 </style>
 <main><small>BUSCA DE ENDEREÇOS · BRASIL</small><label for="cep">Digite o CEP</label>
 <input id="cep" inputmode="numeric" autocomplete="off" placeholder="00000-000" disabled>
@@ -260,7 +264,10 @@ async function pacotes(delta,cidade,abrir,{arquivo:url,meta,total,bytes:comprime
 
 const campo=document.querySelector('input'),lista=document.querySelector('#lista'),status=document.querySelector('p');
 const formato=k=>String(k).padStart(8,'0').replace(/^(.....)/,'$1-');
+const desktop=matchMedia('(min-width: 900px)');
+const maxSugestoes=()=>desktop.matches?12:8;
 function limitarLista(destino){
+ if(desktop.matches)return;
  const limite=Math.max(96,innerHeight*.45);
  let altura=0;
  for(const b of [...destino.children]){
@@ -291,7 +298,7 @@ async function iniciar(){
   }
   const p=v.replace('-','');
   const completo=p.length===8;
-  const itens=completo?(busca.existe(+p)?[+p]:[]):busca.sugerir(p);
+  const itens=completo?(busca.existe(+p)?[+p]:[]):busca.sugerir(p,maxSugestoes());
   if(!itens.length){status.textContent=completo?'CEP ausente da base.':'Nenhum CEP com esse prefixo.';return}
   const partes={};
   const local=k=>[partes.r?.get(k),partes.c?.get(k),partes.b?.get(k)||bairro(k),cidade(k)].filter(Boolean).join(' · ');
@@ -381,7 +388,7 @@ mun.oninput=()=>{
  if(q.length<2){aviso.textContent='Digite pelo menos duas letras da cidade.';return}
  const matches=municipios.filter(m=>m.chave.startsWith(q)).sort((a,b)=>a.nome.length-b.nome.length);
  aviso.textContent=matches.length?'Selecione o município.':'Município não encontrado.';
- for(const m of matches.slice(0,8))opcao(opcoes,m.nome,async()=>{
+ for(const m of matches.slice(0,maxSugestoes()))opcao(opcoes,m.nome,async()=>{
   const versao=++rev;atual=m;opcoes.replaceChildren();mun.value=m.nome;
   aviso.textContent='Carregando bairros…';
   try{
@@ -399,7 +406,7 @@ filtro.oninput=()=>{
  const q=normal(filtro.value);
  if(!q){aviso.textContent='Informe o bairro ou pesquise na cidade inteira.';return}
  const itens=rotas.map(([nome],i)=>({nome,i,s:normal(nome)})).filter(b=>b.s.includes(q)).sort((a,b)=>a.s.indexOf(q)-b.s.indexOf(q)||a.s.length-b.s.length);
- for(const b of itens.slice(0,8))opcao(bairros,b.nome,()=>carregarVias(b.i));
+ for(const b of itens.slice(0,maxSugestoes()))opcao(bairros,b.nome,()=>carregarVias(b.i));
  limitarLista(bairros);
  aviso.textContent=itens.length?'Selecione o bairro.':'Bairro não encontrado. Tente a cidade inteira.';
 };
@@ -415,10 +422,10 @@ via.oninput=()=>{
   // Priorizar o nome da via antes de correspondências no bairro ou trecho.
   const ordem=r.rua===q?0:(' '+r.rua).includes(' '+q)?1:termos.every(t=>r.rua.includes(t))?2:3;
   if(ordem===0)exatos++;
-  if(grupos[ordem].length<8)grupos[ordem].push(r);
+  if(grupos[ordem].length<maxSugestoes())grupos[ordem].push(r);
  }
  if(exatos)total=exatos;
- for(const r of exatos?grupos[0]:grupos.flat().slice(0,8))opcao(resultados,r.texto,()=>{
+ for(const r of exatos?grupos[0]:grupos.flat().slice(0,maxSugestoes()))opcao(resultados,r.texto,()=>{
   campo.value=formato(r.cep);atualizar();painel.open=false;campo.focus();
  });
  limitarLista(resultados);
