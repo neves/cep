@@ -6,13 +6,14 @@
 <style>
 :root{color-scheme:light;--papel:#f4f3eb;--tinta:#142b25;--suave:#496259;--linha:#ced8ce;--verde:#168161;--escuro:#123b30}
 *{box-sizing:border-box}body{margin:0;background:var(--papel);color:var(--tinta);font:1rem/1.55 system-ui,sans-serif}
-main{max-width:75rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{padding:clamp(1.6rem,5vw,4rem);background:var(--escuro);color:white;border-radius:1.25rem}
-h1,h2{font-family:Georgia,serif;line-height:1.1;letter-spacing:-.035em;margin:0}h1{font-size:clamp(2.5rem,6vw,5rem);max-width:13ch}h2{font-size:clamp(1.6rem,3vw,2.3rem)}
-header p{color:#c7e2d7;margin-bottom:0}.numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem;margin:1rem 0 2.5rem}
+main{max-width:75rem;margin:auto;padding:clamp(1rem,4vw,3rem)}header{padding-bottom:1rem;border-bottom:1px solid var(--linha)}
+h1,h2{font-family:Georgia,serif;line-height:1.15;letter-spacing:-.025em;margin:0}h1{font-size:clamp(1.4rem,2.8vw,2.05rem)}h2{font-size:clamp(1.45rem,2.8vw,2rem)}
+.numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem;margin:1rem 0 2.5rem}
 .numeros div,.painel{background:#fff;border:1px solid var(--linha);border-radius:1rem;padding:clamp(1rem,2.5vw,1.6rem)}
 dt{color:var(--suave)}dd{margin:0;font-size:clamp(1.65rem,3vw,2.6rem);font-weight:700;letter-spacing:-.05em}
 .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:1rem;margin-bottom:2.5rem}
 .itens{list-style:none;padding:0;margin:1.25rem 0 0}.itens li{margin:.8rem 0}.rotulo{display:flex;justify-content:space-between;gap:.5rem}
+.metricas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1.25rem 0 0}.metricas div{border-top:1px solid var(--linha);padding-top:.65rem}.metricas dd{font-size:1.35rem}
 small,.nota{color:var(--suave)}.trilho{display:block;height:.55rem;background:#e4ede5;margin-top:.25rem;border-radius:1rem;overflow:hidden}.trilho span{display:block;height:100%;background:var(--verde);border-radius:inherit}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:.55rem .75rem;text-align:right;border-bottom:1px solid var(--linha)}
 th:first-child,td:first-child{text-align:left}thead th{background:#e4ede5;white-space:nowrap}tbody tr:hover{background:#eff5ef}.tabela{overflow:auto;margin-top:1rem}
@@ -20,7 +21,7 @@ td .trilho{min-width:6rem}footer{margin-top:2.5rem;border-top:1px solid var(--li
 @media(max-width:36rem){.numeros{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:.5rem}}
 </style></head>
 <body><main>
-<header><h1>Panorama da base de CEPs</h1><p>Distribuição por estado, classificação postal e cobertura dos campos.</p></header>
+<header><h1>Estatísticas da base de CEPs</h1></header>
 <dl class="numeros">
  <div><dt>CEPs na base</dt><dd>1.623.192</dd></div><div><dt>Unidades federativas</dt><dd>27</dd></div><div><dt>Municípios com CEP</dt><dd>5.571</dd></div><div><dt>CEPs com logradouro</dt><dd>1.266.496</dd></div>
 </dl>
@@ -31,6 +32,14 @@ td .trilho{min-width:6rem}footer{margin-top:2.5rem;border-top:1px solid var(--li
 <section class="painel"><h2>Classificação postal</h2><ul class="itens">
 <li><div class="rotulo"><span>Logradouro</span><strong>1.265.708</strong></div><span class="trilho" aria-hidden="true"><span style="width:77.97648090922084%"></span></span></li><li><div class="rotulo"><span>Sem classificação</span><strong>352.436</strong></div><span class="trilho" aria-hidden="true"><span style="width:21.712526922261816%"></span></span></li><li><div class="rotulo"><span>Localidade</span><strong>4.260</strong></div><span class="trilho" aria-hidden="true"><span style="width:0.2624458474413378%"></span></span></li><li><div class="rotulo"><span>Rural</span><strong>786</strong></div><span class="trilho" aria-hidden="true"><span style="width:0.04842310706312007%"></span></span></li><li><div class="rotulo"><span>Unidade</span><strong>2</strong></div><span class="trilho" aria-hidden="true"><span style="width:0.0001232140128832572%"></span></span></li>
 </ul></section></div>
+<div class="grade">
+<section class="painel"><h2>Distribuição em números</h2><dl class="metricas">
+<div><dt>Nas cinco UFs com mais CEPs</dt><dd>59,2%</dd><small>SP, MG, RJ, PR, GO</small></div><div><dt>Mediana por município</dt><dd>5</dd><small>CEPs por município com registros</small></div><div><dt>Códigos DDD distintos</dt><dd>67</dd><small>Nos registros municipais</small></div><div><dt>CEPs sem logradouro</dt><dd>356.696</dd><small>22% da base, incluindo localidades</small></div>
+</dl></section>
+<section class="painel"><h2>Arquivo SQLite</h2><dl class="metricas">
+<div><dt>Tamanho em disco</dt><dd>124,8 MiB</dd></div><div><dt>Páginas</dt><dd>31.960</dd></div><div><dt>Bytes por página</dt><dd>4.096</dd></div><div><dt>Páginas livres</dt><dd>0</dd></div><div><dt>Tabelas</dt><dd>5</dd></div><div><dt>Índices explícitos</dt><dd>2</dd></div><div><dt>Visões</dt><dd>1</dd></div><div><dt>Versão do leitor SQLite</dt><dd>3.54.1</dd></div>
+</dl><p class="nota">A tabela de endereços guarda os CEPs. A visão de consulta combina os endereços com o catálogo municipal.</p></section>
+</div>
 <section class="painel"><h2>Distribuição por UF</h2><p class="nota">Ordenada pelo total de CEPs. A última coluna mostra a proporção de registros com logradouro em cada UF.</p>
 <div class="tabela" tabindex="0" role="region" aria-label="Tabela de estatísticas por UF"><table>
 <thead><tr><th scope="col">UF</th><th scope="col">CEPs</th><th scope="col">Municípios</th><th scope="col">Com logradouro</th><th scope="col">Cobertura</th></tr></thead>
