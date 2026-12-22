@@ -1,37 +1,22 @@
-# TODO
+# Base nacional de CEPs
 
-- configurar nginx para servir o cep.json direto do diretório
-- fazer importador para memcached
-- fazer importador para redis
-- configurar nginx em outro host para servir a partir do memcached
-- configurar nginx em outro host para servir a partir do php com sqlite
+O projeto consolida fontes postais e territoriais no SQLite. O [painel público](https://neves.github.io/cep/) apresenta estatísticas agregadas.
 
-# INFO
+| Caminho | Conteúdo |
+| --- | --- |
+| `src/` | Construção, consulta, validação e geradores |
+| `referencias/` | Lista de fontes municipais e confirmações postais pontuais utilizadas pelo build |
+| `docs/` | Operação, escopo e relatórios agregados |
+| `dados/` | Bancos e evidências locais, amostras, cópias de recuperação e credenciais em `dados/segredos/` |
+| `.tmp/` | Downloads em cache, intermediários, demonstrações locais e HTML de publicação |
+| `.github/` | Automação de atualização |
 
-642.964 ceps na base de dados do republica virtual.
+Git ignora `dados/` e `.tmp/`. Preserve `dados/` para manter o histórico, a base e as evidências. A reconstrução do cache pode exigir downloads e novas extrações. Experimentos anteriores estão em `.tmp/experimentos/` para consulta local.
 
-### CEP
-curl --data "Cep=87033420" https://carrinho.ricardoeletro.com.br/Cliente/EnderecoCep
-http://www.buscarcep.com.br/site.php
-http://www.buscacep.correios.com.br/servicos/dnec/menuAction.do?Metodo=menuCep
-http://republicavirtual.com.br/cep/
-http://cep.guiamais.com.br/busca/87033420
-http://www.qualocep.com/busca-cep/87033420
-http://www.achecep.com.br/
-http://buscacepbrasil.com/ver/parana/maringa/zona-02/
+```sh
+mise exec -- bun install --frozen-lockfile
+mise exec -- bun test
+mise exec -- bun run cep resumo
+```
 
-### comprar
-http://cepfacil.com.br/
-http://www.ceponline.com.br/tabela-de-ceps.html
-
-### cep.qtde.txt
-
-possui o prefixo de 3 dígitos do cep e a quantidade dentro do diretório.
-
-### cep.tar.bz2
-expandido vai para um tar de 658.8MB e um diretório com 860 pastas, 2.63GB de arquivos json
-
-# sqlite
-
-Para importar para sqlite, precisa remover os comentários do arquivo sql e substituir \' por ''
-pois esta é a maneira de fazer quote de aspas.
+Consulte o [manual de operação](docs/operacao.md) para reconstruir a base, gerar as demonstrações e publicar o HTML agregado.

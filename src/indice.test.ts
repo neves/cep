@@ -1,0 +1,45 @@
+import {test,expect} from 'bun:test';
+import {Database} from 'bun:sqlite';
+import {indice,intervalo} from './indice.js';
+import {codificar} from './browser';
+import {normalizar,compactar,consulta} from './compactar';
+test('limiar de 62, zeros, prefixos e extremos',()=>{
+ const keys=[...Array.from({length:62},(_,i)=>1001000+i),...Array.from({length:63},(_,i)=>1002000+i*10),99999999];
+ const x=indice(codificar(keys));
+ expect(x.bytes).toBe(400004+124+125+2);
+ expect(x.sugerir('0100106')).toEqual([1001060,1001061]);
+ expect(x.sugerir('01002',2)).toEqual([1002000,1002010]);
+ expect(x.sugerir('00')).toEqual([]);
+ expect(x.existe(1002001)).toBeFalse();
+ expect(x.existe(99999999)).toBeTrue();
+ expect(intervalo('01001')).toEqual([1001000,1002000]);
+ expect(()=>intervalo('abc')).toThrow();
+});
+test('normalização mantém a visão e rejeita DDD inconsistente',async()=>{
+ const d=new Database(':memory:');
+ d.exec(await Bun.file('src/schema.sql').text());
+ d.exec(`create index por_municipio on cep(codigo_ibge);
+ insert into catalogo_municipio values(1,'SP','São Paulo',2);
+ insert into cep(cep,uf,codigo_ibge,municipio,ddd) values(1001000,'SP',1,'São Paulo',11),(1001001,'SP',1,'São Paulo',null)`);
+ expect(()=>normalizar(d)).toThrow();
+ d.exec('update cep set ddd=11');
+ const antes=d.query('select * from cep order by cep').all();
+ d.exec("attach ':memory:' as e;create table e.endereco(id);begin");
+ normalizar(d);d.exec('commit');compactar(d);
+ expect(d.query('select * from cep order by cep').all()).toEqual(antes);
+ const buscar=consulta(d);
+ expect(buscar(1001000)).toEqual(antes[0]);
+ expect(buscar(1001002)).toBeNull();
+ d.close();
+});
+import {faixas} from './browser';
+import {lerFaixas} from './faixas.js';
+test('faixas preservam acentos e interrompem o bairro quando falta',()=>{
+ const f=faixas();
+ f.adicionar(1001000,'Sé');
+ f.adicionar(1001001,'Sé');
+ f.adicionar(1001002,'');
+ f.adicionar(1001100,'Vila "A"');
+ const local=lerFaixas(new TextDecoder().decode(Bun.gunzipSync(f.compactar())));
+ expect([1001000,1001001,1001002,1001100].map(local)).toEqual(['Sé','Sé','','Vila "A"']);
+});

@@ -1,0 +1,10 @@
+{
+  "data": "2026-12-22",
+  "fonte": "https://buscacepinter.correios.com.br/app/endereco/index.php",
+  "registros": [
+    {"cep":58446970,"uf":"PB","ibge":2504009,"municipio":"Campina Grande","localidade":"Galante","bairro":"Centro","logradouro":"Rua Principal","complemento":"s/n","unidade":"AGC Galante"},
+    {"cep":95287000,"uf":"RS","ibge":4318622,"municipio":"São José dos Ausentes","localidade":"São Gonçalo","bairro":"São Gonçalo","logradouro":null,"complemento":null,"unidade":null},
+    {"cep":69279800,"uf":"AM","ibge":1300144,"municipio":"Apuí","localidade":"Sucunduri","bairro":"Sucunduri","logradouro":null,"complemento":null,"unidade":null},
+    {"cep":84912000,"uf":"PR","ibge":4109708,"municipio":"Ibaiti","localidade":"Euzébio de Oliveira","bairro":"Euzébio de Oliveira","logradouro":null,"complemento":null,"unidade":null}
+  ]
+}

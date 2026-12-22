@@ -1,0 +1,17 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "bun src/atualizar.ts",
+    "publicar-estatisticas": "bun src/publicar-estatisticas.ts",
+    "demanda": "bun src/browser.ts && bun src/demanda.ts",
+    "servir": "bun src/servir.ts",
+    "browser": "bun src/browser.ts",
+    "medir": "bun src/medir.ts",
+    "cep": "bun src/cli.ts"
+  },
+  "dependencies": {
+    "@duckdb/node-api": "1.3.2-alpha.26",
+    "papaparse": "^5.7.2",
+    "pdfjs-dist": "^6.5.438"
+  }
+}

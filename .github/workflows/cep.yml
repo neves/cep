@@ -1,0 +1,42 @@
+name: CEP
+on:
+  schedule:
+    - cron: '17 7 * * *'
+    - cron: '47 8 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: cep-producao
+  cancel-in-progress: false
+jobs:
+  atualizar:
+    if: vars.CEP_ATIVO == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db
+      - run: mise exec -- bun install --frozen-lockfile && mise exec -- bun test
+      - name: Restaurar última versão imutável
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CEP_CHAVE: ${{ secrets.CEP_CHAVE }}
+        run: |
+          tag=$(gh release list --limit 100 --json tagName,isDraft --jq '[.[]|select((.isDraft|not) and (.tagName|startswith("cep-")))]|first|.tagName // ""')
+          test -n "$tag"
+          gh release download "$tag" -p '*.bin' -D dados/release
+          mise exec -- bun src/release.ts restaurar
+      - id: monitor
+        run: mise exec -- bun src/monitor.ts ${{ github.event.schedule == '17 7 * * *' && '--diario' || '--mensal' }}
+      - if: steps.monitor.outputs.executar == 'sim'
+        run: mise exec -- bun run build && mise exec -- bun src/validar.ts && mise exec -- bun src/diagnostico.ts && mise exec -- bun run cep resumo
+      - if: steps.monitor.outputs.executar == 'sim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CEP_CHAVE: ${{ secrets.CEP_CHAVE }}
+        run: |
+          mise exec -- bun src/release.ts salvar
+          gh release create "cep-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" dados/release/*.bin --target "$GITHUB_SHA" --title "CEP $(date -u +%F)" --notes "Snapshot de uso interno, cifrado." --latest=false

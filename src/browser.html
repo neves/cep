@@ -1,0 +1,74 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consulta local de CEP</title>
+<style>
+body{font:16px system-ui;background:#f2f6f5;color:#123b38;margin:0}
+main{max-width:26rem;margin:8vh auto;padding:24px}
+small{color:#32695f}label{display:block;font-weight:650;font-size:1.6rem;margin:12px 0}
+input,button{font:inherit;width:100%;box-sizing:border-box;padding:14px;background:white;color:inherit;border:1px solid #bdd3cc}
+input{font:26px monospace;border-radius:10px}button{overflow-wrap:anywhere;text-align:left;cursor:pointer;border-radius:6px;margin:2px 0}
+button:hover,button:focus,input:focus{outline:2px solid #168575}button:after{content:'↗';float:right;color:#28685b;font-size:.85rem}
+p{line-height:1.5}
+</style>
+<main><small>CONSULTA OFFLINE · BRASIL</small><label for="cep">Digite o CEP</label>
+<input id="cep" inputmode="numeric" autocomplete="off" placeholder="00000-000" disabled>
+<p role="status">Preparando índice…</p><div id="lista"></div><small>Base local · TOTAL CEPs · versão VERSAO</small></main>
+<script type="module">
+CODIGO
+/* PARTES */
+const campo=document.querySelector('input'),lista=document.querySelector('#lista'),status=document.querySelector('p');
+const formato=k=>String(k).padStart(8,'0').replace(/^(.....)/,'$1-');
+async function iniciar(){
+ async function abrir(dados){
+  const zip=Uint8Array.from(atob(dados),c=>c.charCodeAt(0));
+  return new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip')));
+ }
+ const busca=indice(new Uint8Array(await (await abrir('DADOS')).arrayBuffer()));
+ const cidade=lerFaixas(await (await abrir('CIDADES')).text());
+ const extra='BAIRROS';
+ const bairro=extra?lerFaixas(await (await abrir(extra)).text()):()=>'';
+ const carregar=null;
+ let geracao=0;
+ function atualizar(){
+  const atual=++geracao;
+  lista.replaceChildren();
+  const v=campo.value.trim();
+  if(!v){status.textContent='Digite os primeiros números para ver sugestões.';return}
+  if(!/^\d{1,5}(-?\d{0,3})?$/.test(v)||v.includes('-')&&v.indexOf('-')!==5){
+   status.textContent='Use até oito dígitos, como 01001-000.';return
+  }
+  const p=v.replace('-','');
+  const completo=p.length===8;
+  const itens=completo?(busca.existe(+p)?[+p]:[]):busca.sugerir(p);
+  if(!itens.length){status.textContent=completo?'CEP ausente da base.':'Nenhum CEP com esse prefixo.';return}
+  const partes={};
+  const local=k=>[partes.r?.get(k),partes.b?.get(k)||bairro(k),cidade(k)].filter(Boolean).join(' · ');
+  if(!completo){
+   status.textContent='Sugestões em ordem numérica';
+   for(const k of itens){
+    const b=document.createElement('button');
+    b.onclick=()=>{campo.value=formato(k);atualizar();campo.focus()};
+    lista.append(b);
+   }
+  }
+  function pintar(){
+   if(completo)status.textContent='CEP encontrado em '+local(+p)+'.';
+   else itens.forEach((k,i)=>lista.children[i].textContent=formato(k)+' · '+local(k));
+  }
+  pintar();
+  carregar?.(p,(tipo,mapa)=>{
+   if(atual!==geracao)return false;
+   partes[tipo]=mapa;pintar();return true;
+  });
+ }
+ campo.oninput=atualizar;
+ campo.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='Enter'){e.preventDefault();lista.firstChild?.focus()}};
+ lista.onkeydown=e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();
+   (e.key==='ArrowDown'?e.target.nextSibling:e.target.previousSibling||campo)?.focus();
+  }
+ };
+ campo.disabled=false;atualizar();
+}
+iniciar().catch(()=>status.textContent='Falha ao abrir o índice. Use um navegador com DecompressionStream.');
+</script></html>

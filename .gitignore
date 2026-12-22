@@ -1,0 +1,4 @@
+/dados/
+/.tmp/
+/node_modules/
+.env*
