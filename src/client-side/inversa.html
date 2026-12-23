@@ -3,7 +3,8 @@
 <label for="municipio" style="font-size:1rem">Cidade e UF</label>
 <input id="municipio" style="font:inherit" placeholder="Ex. São Paulo" autocomplete="off">
 <div id="opcoes"></div>
-<label for="via" style="font-size:1rem">Logradouro e, se quiser, bairro</label>
+<section id="filtros" hidden><label for="filtro" style="font-size:1rem">Bairro (opcional)</label><input id="filtro" style="font:inherit" placeholder="Digite o bairro" autocomplete="off"><div id="bairros"></div><button id="todos">Pesquisar em toda a cidade</button></section>
+<label for="via" style="font-size:1rem">Logradouro, bairro ou trecho</label>
 <input id="via" style="font:inherit" placeholder="Ex. Praça da Sé" disabled autocomplete="off">
 <p id="aviso" role="status"></p><div id="resultados"></div>
 </details>

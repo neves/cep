@@ -2,7 +2,7 @@ import {test,expect} from 'bun:test';
 import {Database} from 'bun:sqlite';
 import {indice,intervalo} from './indice.js';
 import {codificar} from './browser';
-import {normalizar,compactar,consulta} from './compactar';
+import {normalizar,compactar,consulta} from '../compactar';
 test('limiar de 62, zeros, prefixos e extremos',()=>{
  const keys=[...Array.from({length:62},(_,i)=>1001000+i),...Array.from({length:63},(_,i)=>1002000+i*10),99999999];
  const x=indice(codificar(keys));

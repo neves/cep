@@ -60,8 +60,8 @@ export async function gerar(db:Database,comBairro=false){
  const versao=db.query("select valor from metadados where chave='versao'").values()[0][0] as string;
  if(!/^[a-f0-9]{64}$/.test(versao))throw Error('Versão inválida');
  const zip=Bun.gzipSync(delta,{level:9});
- const codigo=await Bun.file('src/indice.js').text()+'\n'+await Bun.file('src/faixas.js').text();
- const html=(await Bun.file('src/browser.html').text()).replace('TOTAL',total.toLocaleString('pt-BR')).replace('VERSAO',versao.slice(0,12))
+ const codigo=await Bun.file('src/client-side/indice.js').text()+'\n'+await Bun.file('src/client-side/faixas.js').text();
+ const html=(await Bun.file('src/client-side/browser.html').text()).replace('TOTAL',total.toLocaleString('pt-BR')).replace('VERSAO',versao.slice(0,12))
  .replace('CODIGO',()=>codigo).replace('DADOS',base64(zip)).replace('CIDADES',base64(zipCidade)).replace('BAIRROS',zipBairro?base64(zipBairro):'');
  const path=comBairro?'.tmp/cep-bairro.html':'.tmp/cep.html';
  if(!comBairro){
@@ -69,6 +69,7 @@ export async function gerar(db:Database,comBairro=false){
  }
  await Bun.write(path+'.tmp',html);renameSync(path+'.tmp',path);
  console.log({path,total,html:Bun.file(path).size,cidades:zipCidade.length,...(zipBairro?{bairros:zipBairro.length,cobertura}:{})});
+ return {versao,delta:zip,cidades:zipCidade};
 }
 if(import.meta.main){
  const db=new Database('dados/cep.sqlite',{readonly:true});

@@ -94,14 +94,3 @@ for(const r of db.query('select cep,codigo_ibge,bairro,logradouro from endereco 
 }
 await processar(rows);await gerarInversa(db,root+pasta);db.close();
 console.log(JSON.stringify({sp3:sp3.fim(),sp4:sp4.fim(),bairros:bairros.fim(),cobertura,ruas:ruas.map(x=>x.fim())}));
-const js=await Bun.file('src/partes.js').text()+'\n'+await Bun.file('src/carregar.js').text();
-const inversa=await Bun.file('src/inversa.html').text();
-const codigoInverso=(await Bun.file('src/inversa.js').text()).replace('PASTA',pasta);
-for(const rua of [false,true]){
- const config=JSON.stringify({pasta,capital,vazios:vazios.filter(x=>rua||x.startsWith('b')),rua});
- let page=html.replace('CONSULTA OFFLINE',rua?'LOGRADOUROS SOB DEMANDA':'BAIRROS SOB DEMANDA')
- .replace('/* PARTES */',()=>js).replace('const carregar=null;',()=> 'const carregar=porDemanda(busca,'+config+');');
- if(rua)page=page.replace('</main>',()=>inversa+'</main>').replace('campo.disabled=false;atualizar();',()=> 'campo.disabled=false;atualizar(); '+codigoInverso);
- const path=root+(rua?'index':'bairros')+'.html';
- await Bun.write(path+'.tmp',page);renameSync(path+'.tmp',path);
-}

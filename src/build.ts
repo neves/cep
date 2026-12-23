@@ -1,4 +1,3 @@
-import {gerar} from "./browser";
 import {compactar,normalizar} from "./compactar";
 import {complementares} from './complementares';
 import {auxiliares} from './consulta';
@@ -125,6 +124,4 @@ async function construir(){try{
 }
 }
 await construir();
-const leitura=new Database(final,{readonly:true});
-try{await gerar(leitura)}finally{leitura.close()}
-await import('./demanda');
+await import('./client-side/demanda');

@@ -1,4 +1,4 @@
-import {intervalo} from './indice.js';
+import {intervalo} from './client-side/indice.js';
 import {Database} from 'bun:sqlite';
 import {verificar} from './consulta';
 const [cmd='resumo',arg='']=process.argv.slice(2);

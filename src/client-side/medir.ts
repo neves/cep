@@ -1,5 +1,5 @@
 import {Database} from 'bun:sqlite';
-import {consulta} from './compactar';
+import {consulta} from '../compactar';
 import {codificar,numeros} from './browser';
 import {indice,intervalo} from './indice.js';
 import assert from 'node:assert/strict';

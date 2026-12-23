@@ -3,10 +3,10 @@
   "scripts": {
     "build": "bun src/atualizar.ts",
     "publicar-estatisticas": "bun src/publicar-estatisticas.ts",
-    "demanda": "bun src/browser.ts && bun src/demanda.ts",
-    "servir": "bun src/servir.ts",
-    "browser": "bun src/browser.ts",
-    "medir": "bun src/medir.ts",
+    "demanda": "bun src/client-side/demanda.ts",
+    "servir": "bun src/client-side/servir.ts",
+    "browser": "bun src/client-side/browser.ts",
+    "medir": "bun src/client-side/medir.ts",
     "cep": "bun src/cli.ts"
   },
   "dependencies": {

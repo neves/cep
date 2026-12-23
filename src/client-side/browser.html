@@ -8,6 +8,10 @@ input,button{font:inherit;width:100%;box-sizing:border-box;padding:14px;backgrou
 input{font:26px monospace;border-radius:10px}button{overflow-wrap:anywhere;text-align:left;cursor:pointer;border-radius:6px;margin:2px 0}
 button:hover,button:focus,input:focus{outline:2px solid #168575}button:after{content:'↗';float:right;color:#28685b;font-size:.85rem}
 p{line-height:1.5}
+@media(min-width: 900px){
+ main{max-width:52rem;margin:2vh auto}
+ #lista button,#opcoes button,#bairros button,#resultados button{padding:6px 12px}
+}
 </style>
 <main><small>CONSULTA OFFLINE · BRASIL</small><label for="cep">Digite o CEP</label>
 <input id="cep" inputmode="numeric" autocomplete="off" placeholder="00000-000" disabled>
@@ -17,18 +21,31 @@ CODIGO
 /* PARTES */
 const campo=document.querySelector('input'),lista=document.querySelector('#lista'),status=document.querySelector('p');
 const formato=k=>String(k).padStart(8,'0').replace(/^(.....)/,'$1-');
+const desktop=matchMedia('(min-width: 900px)');
+const maxSugestoes=()=>desktop.matches?12:8;
+function limitarLista(destino){
+ if(desktop.matches)return;
+ const limite=Math.max(96,innerHeight*.45);
+ let altura=0;
+ for(const b of [...destino.children]){
+  altura+=b.offsetHeight+4;
+  if(altura>limite&&b!==destino.firstChild)b.remove();
+ }
+}
 async function iniciar(){
  async function abrir(dados){
   const zip=Uint8Array.from(atob(dados),c=>c.charCodeAt(0));
   return new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip')));
  }
- const busca=indice(new Uint8Array(await (await abrir('DADOS')).arrayBuffer()));
+ const delta=new Uint8Array(await (await abrir('DADOS')).arrayBuffer());
+ const busca=indice(delta);
  const cidade=lerFaixas(await (await abrir('CIDADES')).text());
  const extra='BAIRROS';
  const bairro=extra?lerFaixas(await (await abrir(extra)).text()):()=>'';
  const carregar=null;
- let geracao=0;
+ let geracao=0,temporizador;
  function atualizar(){
+  clearTimeout(temporizador);
   const atual=++geracao;
   lista.replaceChildren();
   const v=campo.value.trim();
@@ -38,10 +55,10 @@ async function iniciar(){
   }
   const p=v.replace('-','');
   const completo=p.length===8;
-  const itens=completo?(busca.existe(+p)?[+p]:[]):busca.sugerir(p);
+  const itens=completo?(busca.existe(+p)?[+p]:[]):busca.sugerir(p,maxSugestoes());
   if(!itens.length){status.textContent=completo?'CEP ausente da base.':'Nenhum CEP com esse prefixo.';return}
   const partes={};
-  const local=k=>[partes.r?.get(k),partes.b?.get(k)||bairro(k),cidade(k)].filter(Boolean).join(' · ');
+  const local=k=>[partes.r?.get(k),partes.c?.get(k),partes.b?.get(k)||bairro(k),cidade(k)].filter(Boolean).join(' · ');
   if(!completo){
    status.textContent='Sugestões em ordem numérica';
    for(const k of itens){
@@ -52,13 +69,21 @@ async function iniciar(){
   }
   function pintar(){
    if(completo)status.textContent='CEP encontrado em '+local(+p)+'.';
-   else itens.forEach((k,i)=>lista.children[i].textContent=formato(k)+' · '+local(k));
+   else itens.forEach((k,i)=>{if(lista.children[i])lista.children[i].textContent=formato(k)+" · "+local(k)});
   }
   pintar();
-  carregar?.(p,(tipo,mapa)=>{
+  if(carregar&&!completo)limitarLista(lista);
+  if(!carregar||p.length<3)return;
+  const mostrar=(tipo,mapa)=>{
    if(atual!==geracao)return false;
-   partes[tipo]=mapa;pintar();return true;
-  });
+   partes[tipo]=mapa;pintar();if(!completo)limitarLista(lista);return true;
+  };
+  // Reutilizar blocos imediatamente. Adiar apenas as leituras de rede.
+  const completar=carregar(p,mostrar,itens);
+  if(!completar)return;
+  temporizador=setTimeout(()=>{
+   if(atual===geracao)completar();
+  },200);
  }
  campo.oninput=atualizar;
  campo.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='Enter'){e.preventDefault();lista.firstChild?.focus()}};
