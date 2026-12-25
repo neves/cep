@@ -2,6 +2,7 @@
 
 ## Decisões confirmadas
 
+- **Fonte de verdade.** A versão consolidada e validada de `dados/cep.sqlite` é a referência para consultas, estatísticas e pacotes de distribuição. O CNES e as demais fontes externas fornecem evidências para construir e atualizar essa base.
 - Começar do zero, sem usar o acervo antigo. Uso interno, sem API REST ou publicação da base nesta etapa.
 - Usar fontes gratuitas, inclusive as que exigem cadastro quando houver acesso autorizado. Respeitar os termos de cada fonte. Continuar com as demais se uma estiver indisponível.
 - Cobrir todos os tipos de CEP. Incluir atributos adicionais confiáveis em colunas separadas e aceitar valores desconhecidos. Escolher os nomes após comparar os esquemas reais.

@@ -3,6 +3,12 @@ Consulte o [inventário de APIs](apis.md) para identificar rotas, autenticação
 
 A construção parte das fontes gratuitas. O acervo de 2014 não é um insumo. Os bancos, as amostras e as credenciais ficam em `dados/`. Downloads, intermediários e HTML gerado ficam em `.tmp/`. Ambos os diretórios são ignorados pelo Git. Use a raiz do projeto.
 
+## Fonte de verdade
+
+Para consultar os CEPs e seus atributos vigentes, use a versão consolidada e validada de `dados/cep.sqlite`. Essa é a **fonte de verdade do projeto**. Para investigar a origem de um registro e as decisões de consolidação, use `mise exec -- bun run cep explicar 01001000`, substituindo o CEP pelo desejado.
+
+Na primeira carga, o `CEP.txt` do CNES define a cobertura e a associação territorial iniciais. Nas atualizações, o projeto confronta as novas evidências com a versão vigente. A ausência de um CEP no CNES, por si só, não o desativa. Em caso de conflito inconclusivo, prevalece a versão anterior, conforme as [decisões de escopo](escopo.md#decisões-confirmadas).
+
 ## Primeira execução e atualizações
 
 ```sh

@@ -1,6 +1,7 @@
 {
   "private": true,
   "scripts": {
+    "exportar": "bun src/exportar.ts",
     "build": "bun src/atualizar.ts",
     "publicar-estatisticas": "bun src/publicar-estatisticas.ts",
     "demanda": "bun src/client-side/demanda.ts",

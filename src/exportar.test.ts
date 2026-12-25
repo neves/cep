@@ -1,0 +1,49 @@
+import { test, expect } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { exportar } from './exportar';
+
+test('CSV, JSON e Rust preservam o mesmo conjunto de CEPs em ordem', async () => {
+  const dir = mkdtempSync(tmpdir() + '/cep-exportar-');
+  try {
+    const base = dir + '/teste.sqlite';
+    using db = new Database(base);
+    db.exec(`CREATE TABLE endereco(cep INTEGER PRIMARY KEY, codigo_ibge INTEGER, logradouro TEXT, bairro TEXT);
+      CREATE VIEW cep AS SELECT *, 'São Paulo' municipio, 'SP' uf, 11 ddd FROM endereco;
+      INSERT INTO endereco VALUES (1100000,3550308,NULL,NULL),
+        (1000001,3550308,'Praça da Sé','Sé'),(1000000,3550308,'Praça "A", B','Sé')`);
+    expect(await exportar(base, dir, ['csv', 'json', 'rust'])).toBe(3);
+    const csv = await Bun.file(dir + '/cep.csv').text();
+    expect(csv).toContain('01000000,3550308,"Praça ""A"", B",Sé');
+    const json = await Bun.file(dir + '/cep.json').json();
+    expect(json.map((r: {cep:string}) => r.cep)).toEqual(['01000000', '01000001', '01100000']);
+    expect(json[2].logradouro).toBeNull();
+
+    const bin = Buffer.from(await Bun.file(dir + '/cep.bin').bytes());
+    expect(bin.toString('ascii', 0, 4)).toBe('CEPB');
+    expect(bin.readUInt32LE(4)).toBe(1);
+    expect(bin.readUInt32LE(8)).toBe(3);
+    expect(bin.readUInt32LE(16)).toBe(48);
+    expect(bin.readUInt32LE(40)).toBe(bin.length);
+    const copia = Buffer.from(bin);
+    copia.writeUInt32LE(0, 44);
+    expect(bin.readUInt32LE(44)).toBe(Bun.hash.crc32(copia));
+    const secao = (i: number) => bin.subarray(bin.readUInt32LE(16 + i*4), bin.readUInt32LE(20 + i*4));
+    const idx = secao(4);
+    const dados = secao(5);
+    const faixa = (n: number) => [...Bun.zstdDecompressSync(dados.subarray(
+      idx.readUInt32LE(4*n), idx.readUInt32LE(4*n+4)))];
+    expect(idx.length).toBe(4004);
+    expect(faixa(10)).toEqual([1, 1, 2, 0, 1, 1, 1, 2, 1]);
+    expect(faixa(11)).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(secao(2).readUInt32LE(0)).toBe(2);
+    expect(secao(0).subarray(-2)).toEqual(Buffer.from([3, 1]));
+
+    db.exec(`DROP VIEW cep; CREATE VIEW cep AS SELECT *, 'São Paulo' municipio, 'SP' uf, NULL ddd FROM endereco`);
+    await expect(exportar(base, dir, ['rust'])).rejects.toThrow('Município incompatível');
+    expect(Buffer.from(await Bun.file(dir + '/cep.bin').bytes())).toEqual(bin);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});

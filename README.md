@@ -2,6 +2,10 @@
 
 O projeto consolida fontes postais e territoriais no SQLite. O [painel público](https://neves.github.io/cep/) apresenta estatísticas agregadas.
 
+Gere CSV, JSON e o pacote binário do `cep-rust` com `mise exec -- bun run exportar`. Consulte o [guia de exportação](docs/exportacao.md).
+
+A **fonte de verdade (source of truth)** do projeto é a versão consolidada e validada de `dados/cep.sqlite`. Ela define quais CEPs estão vigentes e quais atributos o projeto reconhece para cada um. O `CEP.txt` do CNES define a cobertura inicial. As [regras de consolidação](docs/operacao.md#fonte-de-verdade) determinam como a base incorpora as evidências das diferentes fontes.
+
 | Caminho | Conteúdo |
 | --- | --- |
 | `src/` | Construção, consulta, validação e geradores |
