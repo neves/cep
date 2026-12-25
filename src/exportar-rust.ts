@@ -23,6 +23,12 @@ function comprimir(bytes: number[]) {
   return Bun.zstdCompressSync(Uint8Array.from(bytes), { level: 19 });
 }
 
+function texto(out: number[], valor: string) {
+  const bytes = Buffer.from(valor);
+  varint(out, bytes.length);
+  for (const byte of bytes) out.push(byte);
+}
+
 function municipios(db: Database) {
   const cidades = db.query(`SELECT DISTINCT municipio,uf,codigo_ibge,ddd FROM cep
     ORDER BY municipio COLLATE BINARY,uf COLLATE BINARY,codigo_ibge,ddd`).values();
@@ -33,32 +39,29 @@ function municipios(db: Database) {
     if (ids.has(ibge) || !Number.isInteger(ddd) || ddd < 0 || ddd > 255)
       throw Error(`Município incompatível com o formato Rust: ${ibge}`);
     ids.set(ibge, ids.size + 1);
-    for (const texto of [nome, uf]) {
-      const bytes = Buffer.from(texto);
-      varint(out, bytes.length);
-      out.push(...bytes);
-    }
+    texto(out, nome);
+    texto(out, uf);
     varint(out, ibge);
     out.push(ddd);
   }
   return { ids, dados: comprimir(out) };
 }
 
-function nomes(db: Database) {
+function nomes(db: Database, campos: ('logradouro' | 'bairro' | 'complemento')[], limite: number) {
   const partes: Uint8Array[] = [];
   const posicoes: number[] = [];
   let tamanho = 0;
-  function tabela(campo: 'logradouro' | 'bairro') {
+  function tabela(campo: typeof campos[number]) {
     const ids = new Map<string, number>();
     const consulta = db.query(`SELECT DISTINCT ${campo} AS nome FROM endereco
-      WHERE ${campo} <> '' ORDER BY ${campo} COLLATE BINARY`);
+      WHERE ${campo} ${campo === 'complemento' ? 'IS NOT NULL' : "<> ''"} ORDER BY ${campo} COLLATE BINARY`);
     for (const { nome } of consulta.iterate() as Iterable<{nome:string}>) ids.set(nome, ids.size + 1);
     posicoes.push(tamanho);
     let anterior = Buffer.alloc(0);
     let out: number[] = [];
     for (const [nome, id] of ids) {
       if (!out.length) {
-        varint(out, Math.min(bloco, ids.size - id + 1));
+        varint(out, Math.min(limite, ids.size - id + 1));
         anterior = Buffer.alloc(0);
       }
       const bytes = Buffer.from(nome);
@@ -68,7 +71,7 @@ function nomes(db: Database) {
       varint(out, bytes.length - comum);
       out.push(...bytes.subarray(comum));
       anterior = bytes;
-      if (id % bloco === 0 || id === ids.size) {
+      if (id % limite === 0 || id === ids.size) {
         const parte = comprimir(out);
         partes.push(parte);
         tamanho += parte.length;
@@ -78,11 +81,51 @@ function nomes(db: Database) {
     }
     return ids;
   }
-  const ruas = tabela('logradouro');
-  const bairros = tabela('bairro');
-  const indice = u32([ruas.size, bairros.size,
-    Math.ceil(ruas.size / bloco), Math.ceil(bairros.size / bloco), ...posicoes]);
-  return { ruas, bairros, indice, dados: Buffer.concat(partes) };
+  const tabelas = campos.map(tabela);
+  const contagens = tabelas.map(t => t.size);
+  const indice = u32([...contagens, ...contagens.map(n => Math.ceil(n / limite)), ...posicoes]);
+  return { tabelas, indice, dados: Buffer.concat(partes) };
+}
+
+function catalogos(db: Database) {
+  const dados: number[] = [];
+  function catalogo(campo: 'tipo_logradouro' | 'categoria') {
+    const ids = new Map<string, number>();
+    const valores = db.query(`SELECT DISTINCT ${campo} FROM endereco
+      WHERE ${campo} IS NOT NULL ORDER BY ${campo} COLLATE BINARY`).values() as [string][];
+    varint(dados, valores.length);
+    for (const [valor] of valores) {
+      ids.set(valor, ids.size + 1);
+      texto(dados, valor);
+    }
+    return ids;
+  }
+  return { tipos: catalogo('tipo_logradouro'), categorias: catalogo('categoria'), dados: Buffer.from(dados) };
+}
+
+type Linha = [cep: number, ibge: number, rua: string|null, bairro: string|null,
+  tipo: string|null, categoria: string|null, localidade: string|null, unidade: string|null, complemento: string|null];
+
+// Somente exceções e valores presentes, por posição dentro da faixa.
+function detalhes(linhas: Linha[], catalogo: ReturnType<typeof catalogos>, complementos: Map<string, number>) {
+  const out: number[] = [];
+  let anterior = 0;
+  for (const [i, [, , rua, , tipo, categoria, localidade, unidade, complemento]] of linhas.entries()) {
+    const prefixo = rua?.split(' ', 1)[0];
+    const inferido = prefixo && catalogo.tipos.has(prefixo) ? prefixo : null;
+    const mascara = (tipo !== inferido ? 1 : 0) | (categoria !== (rua ? 'logradouro' : null) ? 2 : 0)
+      | (localidade !== null ? 4 : 0) | (unidade !== null ? 8 : 0) | (complemento !== null ? 16 : 0);
+    if (!mascara) continue;
+    varint(out, i - anterior);
+    anterior = i;
+    out.push(mascara);
+    if (mascara & 1) varint(out, tipo === null ? 0 : catalogo.tipos.get(tipo)!);
+    if (mascara & 2) varint(out, categoria === null ? 0 : catalogo.categorias.get(categoria)!);
+    if (localidade !== null) texto(out, localidade);
+    if (unidade !== null) texto(out, unidade);
+    if (complemento !== null) varint(out, complementos.get(complemento)!);
+  }
+  return out.length ? comprimir(out) : new Uint8Array();
 }
 
 // Cada nível armazena somente os grupos presentes no nível superior.
@@ -127,15 +170,22 @@ class Bitmap {
 
 export function exportarRust(db: Database, destino: string, data: number) {
   const cidades = municipios(db);
-  const { ruas, bairros, indice, dados } = nomes(db);
+  const { tabelas: [ruas, bairros], indice, dados } = nomes(db, ['logradouro', 'bairro'], bloco);
+  const catalogo = catalogos(db);
+  const complementos = nomes(db, ['complemento'], 256);
+  const extras: Uint8Array[] = [];
+  const offsets = [0];
   const bitmap = new Bitmap();
   const posicoes = [0];
   const partes: Uint8Array[] = [];
-  const consulta = db.query(`SELECT cep,codigo_ibge,logradouro,bairro FROM endereco
+  const consulta = db.query(`SELECT cep,codigo_ibge,logradouro,bairro,tipo_logradouro,categoria,localidade,unidade,complemento FROM endereco
     WHERE cep >= ? AND cep < ? ORDER BY cep`);
   let total = 0, tamanho = 0;
   for (let inicio = 0; inicio < 100_000_000; inicio += faixa) {
-    const linhas = consulta.values(inicio, inicio + faixa) as [number,number,string|null,string|null][];
+    const linhas = consulta.values(inicio, inicio + faixa) as Linha[];
+    const extra = detalhes(linhas, catalogo, complementos.tabelas[0]);
+    extras.push(extra);
+    offsets.push(offsets[inicio / faixa] + extra.length);
     if (linhas.length) {
       let anterior = inicio, grupos = 0;
       const out: number[] = [];
@@ -164,11 +214,12 @@ export function exportarRust(db: Database, destino: string, data: number) {
     }
     posicoes.push(tamanho);
   }
-  // CEPB v1. Os índices de blocos continuam relativos à respectiva seção.
-  const secoes = [bitmap.bytes(), cidades.dados, indice, dados, u32(posicoes), Buffer.concat(partes)];
-  const cabecalho = Buffer.alloc(48);
+  // CEPB v2. Os índices de blocos continuam relativos à respectiva seção.
+  const secoes = [bitmap.bytes(), cidades.dados, indice, dados, u32(posicoes), Buffer.concat(partes),
+    catalogo.dados, complementos.indice, complementos.dados, u32(offsets), Buffer.concat(extras)];
+  const cabecalho = Buffer.alloc(68);
   cabecalho.write('CEPB');
-  cabecalho.writeUInt32LE(1, 4);
+  cabecalho.writeUInt32LE(2, 4);
   cabecalho.writeUInt32LE(total, 8);
   cabecalho.writeUInt32LE(data, 12);
   let offset = cabecalho.length;
@@ -178,7 +229,7 @@ export function exportarRust(db: Database, destino: string, data: number) {
     cabecalho.writeUInt32LE(offset, 20 + 4 * i);
   }
   const arquivo = Buffer.concat([cabecalho, ...secoes]);
-  arquivo.writeUInt32LE(Bun.hash.crc32(arquivo), 44);
+  arquivo.writeUInt32LE(Bun.hash.crc32(arquivo), 64);
   writeFileSync(destino, arquivo);
   return total;
 }

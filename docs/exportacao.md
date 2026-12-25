@@ -15,11 +15,13 @@ Para gerar apenas um subconjunto, use `mise exec -- bun run exportar rust` ou `m
 | --- | --- |
 | `.tmp/exportacao/cep.csv` | Todas as colunas da view `cep` em UTF-8, com cabeçalho, vírgula e valores nulos como campos vazios |
 | `.tmp/exportacao/cep.json` | Array de objetos com todas as colunas da view, incluindo nulos e coordenadas numéricas |
-| `.tmp/exportacao/cep.bin` | Arquivo único no [formato do cep-rust](https://github.com/neves/cep-rust/blob/main/FORMATO.md) com CEP, logradouro, bairro, município, UF, código IBGE e DDD |
+| `.tmp/exportacao/cep.bin` | Arquivo único no [formato do cep-rust](https://github.com/neves/cep-rust/blob/main/FORMATO.md) CEPB v2 com todos os campos da visão `cep`, exceto latitude e longitude |
 
 CSV e JSON seguem a ordem crescente do CEP. Ambos representam o CEP com oito dígitos. Na importação do CSV, escolha o tipo texto para essa coluna. O comando anterior `mise exec -- bun src/exportar-csv.ts 11` continua gerando o CSV e sua cópia Zstd em `.tmp/`.
 
-O pacote Rust usa índices little-endian, blocos Zstd independentes, dicionários ordenados pelos bytes UTF-8 e um bitmap hierárquico. Nomes ausentes ou vazios recebem ID zero. O formato requer DDD numérico por município. O cabeçalho CEPB v1 contém a data de modificação do SQLite em segundos Unix, a contagem, os limites das seções e o CRC32. Basta distribuir `cep.bin`.
+O pacote Rust usa índices little-endian, blocos Zstd independentes, dicionários ordenados pelos bytes UTF-8 e um bitmap hierárquico. Logradouros e bairros ausentes ou vazios recebem ID zero. Para os cinco campos adicionais, texto vazio e nulo são distintos. O formato requer DDD numérico por município. O cabeçalho CEPB v2 contém a data de modificação do SQLite em segundos Unix, a contagem, os limites das seções e o CRC32. Basta distribuir `cep.bin`.
+
+A versão 2 exige o leitor correspondente. A seção de detalhes usa a posição do registro dentro da faixa de CEPs, começando em zero e sem reiniciar ao trocar de município. Guarda as exceções de `tipo_logradouro` e `categoria`, os textos presentes de `localidade` e `unidade` e os IDs de `complemento`. O dicionário global de complementos usa blocos de 256 nomes. As coordenadas ficam fora do binário.
 
 Para atualizar o consumidor local com os repositórios lado a lado, execute na raiz de `cep-rust`:
 

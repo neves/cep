@@ -19,7 +19,7 @@ test('normalização mantém a visão e rejeita DDD inconsistente',async()=>{
  const d=new Database(':memory:');
  d.exec(await Bun.file('src/schema.sql').text());
  d.exec(`create index por_municipio on cep(codigo_ibge);
- insert into catalogo_municipio values(1,'SP','São Paulo',2);
+ insert into catalogo_municipio(codigo_ibge,uf,municipio,quantidade) values(1,'SP','São Paulo',2);
  insert into cep(cep,uf,codigo_ibge,municipio,ddd) values(1001000,'SP',1,'São Paulo',11),(1001001,'SP',1,'São Paulo',null)`);
  expect(()=>normalizar(d)).toThrow();
  d.exec('update cep set ddd=11');
