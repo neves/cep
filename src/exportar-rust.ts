@@ -1,7 +1,7 @@
 import type { Database } from 'bun:sqlite';
 import { writeFileSync } from 'node:fs';
 
-const bloco = 16_384;
+const bloco = 8_192;
 const faixa = 100_000;
 
 function varint(out: number[], n: number) {
@@ -62,6 +62,7 @@ function nomes(db: Database, campos: ('logradouro' | 'bairro' | 'complemento')[]
     posicoes.push(tamanho);
     let anterior = Buffer.alloc(0);
     let out: number[] = [];
+    const sufixos: number[] = [];
     for (const [nome, id] of ids) {
       if (!out.length) {
         varint(out, Math.min(limite, ids.size - id + 1));
@@ -71,11 +72,14 @@ function nomes(db: Database, campos: ('logradouro' | 'bairro' | 'complemento')[]
       let comum = 0;
       while (comum < anterior.length && anterior[comum] === bytes[comum]) comum++;
       varint(out, comum);
-      varint(out, bytes.length - comum);
-      out.push(...bytes.subarray(comum));
+      // A v5 separa os comprimentos dos prefixos dos sufixos terminados em NUL.
+      if (bytes.includes(0)) throw Error(`NUL em ${campo} incompatível com CEPB v5`);
+      for (const byte of bytes.subarray(comum)) sufixos.push(byte);
+      sufixos.push(0);
       anterior = bytes;
       if (id % limite === 0 || id === ids.size) {
-        const parte = comprimir(out);
+        const parte = comprimir(out.concat(sufixos));
+        sufixos.length = 0;
         partes.push(parte);
         tamanho += parte.length;
         posicoes.push(tamanho);
@@ -211,7 +215,7 @@ export function exportarRust(db: Database, destino: string, data: number) {
   const complementos = nomes(db, ['complemento'], 256);
   const extras: Uint8Array[] = [];
   const offsets = [0];
-  if (ruas.size > 0xffffff || bairros.size > 0xffff) throw Error('ID excede a largura do CEPB v4');
+  if (ruas.size > 0xffffff || bairros.size > 0xffff) throw Error('ID excede a largura do CEPB v5');
   const bases: number[] = [];
   const bitmap = new Bitmap();
   const posicoes = [0];
@@ -259,12 +263,12 @@ export function exportarRust(db: Database, destino: string, data: number) {
     }
     posicoes.push(tamanho);
   }
-  // CEPB v4. Os índices de blocos continuam relativos à respectiva seção.
-  const secoes = [bitmap.bytes(), cidades.dados, indice, dados, u32([...posicoes, ...bases, ...ranks(bitmap.folhas)]), Buffer.concat(partes),
+  // CEPB v5. Os índices de blocos continuam relativos à respectiva seção.
+  const secoes = [Bun.zstdCompressSync(bitmap.bytes(), { level: 19 }), cidades.dados, indice, dados, u32([...posicoes, ...bases, ...ranks(bitmap.folhas)]), Buffer.concat(partes),
     catalogo.dados, complementos.indice, complementos.dados, u32(offsets), Buffer.concat(extras)];
   const cabecalho = Buffer.alloc(68);
   cabecalho.write('CEPB');
-  cabecalho.writeUInt32LE(4, 4);
+  cabecalho.writeUInt32LE(5, 4);
   cabecalho.writeUInt32LE(total, 8);
   cabecalho.writeUInt32LE(data, 12);
   let offset = cabecalho.length;

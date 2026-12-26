@@ -30,7 +30,7 @@ test('CSV, JSON e Rust preservam o mesmo conjunto de CEPs em ordem', async () =>
 
     const bin = Buffer.from(await Bun.file(dir + '/cep.bin').bytes());
     expect(bin.toString('ascii', 0, 4)).toBe('CEPB');
-    expect(bin.readUInt32LE(4)).toBe(4);
+    expect(bin.readUInt32LE(4)).toBe(5);
     expect(bin.readUInt32LE(8)).toBe(3);
     expect(bin.readUInt32LE(16)).toBe(68);
     expect(bin.readUInt32LE(60)).toBe(bin.length);
@@ -50,13 +50,15 @@ test('CSV, JSON e Rust preservam o mesmo conjunto de CEPs em ordem', async () =>
     expect(faixa(11)).toEqual([1, 1, 1, 1, 0, 0, 0, 0]);
     expect(secao(2).readUInt32LE(0)).toBe(2);
     expect(secao(7).readUInt32LE(0)).toBe(1);
-    expect([...Bun.zstdDecompressSync(secao(8))]).toEqual([1, 0, 3, ...Buffer.from('s/n')]);
+    expect([...Bun.zstdDecompressSync(secao(8))]).toEqual([1, 0, ...Buffer.from('s/n'), 0]);
     // Primeiro CEP inferido, segundo com duas exceções nulas e unidade vazia.
     expect([...Bun.zstdDecompressSync(secao(10))]).toEqual([1, 31, 0, 0, 3, ...Buffer.from('Sé'), 0, 1]);
     expect(secao(9).readUInt32LE(44)).toBe(secao(10).length);
     expect(secao(9).readUInt32LE(48)).toBe(secao(10).length);
-    expect(secao(0).subarray(-2)).toEqual(Buffer.from([3, 1]));
+    expect(Buffer.from(Bun.zstdDecompressSync(secao(0)).subarray(-2))).toEqual(Buffer.from([3, 1]));
 
+    db.exec("UPDATE endereco SET complemento='x'||char(0)||'y' WHERE cep=1000001");
+    await expect(exportar(base,dir,['rust'])).rejects.toThrow('NUL');
     db.exec('UPDATE catalogo_municipio SET siafi=10000');
     await expect(exportar(base,dir,['rust'])).rejects.toThrow('SIAFI inválido');
     db.exec(`DROP VIEW cep; CREATE VIEW cep AS SELECT *, 'São Paulo' municipio, 'SP' uf, NULL ddd FROM endereco`);
