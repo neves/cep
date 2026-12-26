@@ -3,7 +3,8 @@ export function servir(port=4173,interceptar?:(path:string,req:Request)=>Respons
   const url=new URL(req.url);
   if(!['127.0.0.1','localhost'].includes(url.hostname)||req.method!=='GET')return new Response(null,{status:403});
   const path=url.pathname==='/'||url.pathname==='/ruas.html'?'index.html':url.pathname.slice(1);
-  const exato=path==='range-v1.bin';
+  const largura=path==='range-json-v1.bin'?2000:1024;
+  const exato=path==='range-v1.bin'||path==='range-json-v1.bin';
   const bin=exato||/^cep-[a-f0-9]{20}\.bin$/.test(path);
   if(!bin&&!['index.html','bairros.html'].includes(path))return new Response(null,{status:404});
   const mock=interceptar?.(path,req);
@@ -18,7 +19,7 @@ export function servir(port=4173,interceptar?:(path:string,req:Request)=>Respons
    headers.set('Access-Control-Allow-Origin','*');
    headers.set('Access-Control-Expose-Headers','Content-Range');
    const partes=/^bytes=(\d+)-(\d+)$/.exec(range??'');
-   if(!partes||+partes[1]%1024||+partes[2]!==+partes[1]+1023||+partes[2]>=file.size){
+   if(!partes||+partes[1]%largura||+partes[2]!==+partes[1]+largura-1||+partes[2]>=file.size){
     headers.set('Content-Range','bytes */'+file.size);
     return new Response(null,{status:416,headers});
    }

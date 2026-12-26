@@ -43,7 +43,28 @@ function adicionar(nome: string, criar: () => Busca) {
 const url = (path: string) => new URL(path, server.url).href;
 try {
   adicionar('range-v1', () => criarClienteRange({ url: url('/range') }).buscarCep);
-  if (regional && regional !== '-') {
+  if (regional === '--json') {
+    if (prototipo) {
+      const { criarClienteRange: v2 } = await import(resolve(prototipo, 'client2.min.js'));
+      arquivos.set('/v2', Bun.file('.tmp/demanda/range-v2.bin'));
+
+      adicionar('range-v2', () => v2({ url: url('/v2') }).buscarCep);
+    }
+    arquivos.set('/json', Bun.file('.tmp/demanda/range-json-v1.bin'));
+    const endpoint = url('/json');
+    adicionar('json', () => async (arg) => {
+      const cep = arg.replace('-', '');
+      const inicio = (+cep % 255989) * 2000;
+      const range = inicio + '-' + (inicio + 1999);
+      const res = await fetch(endpoint, {
+        headers: { Range: 'bytes=' + range, 'Accept-Encoding': 'identity' },
+      });
+      assert.equal(res.status, 206);
+      assert.equal(res.headers.get('Content-Range'), 'bytes ' + range + '/511978000');
+      const obj = JSON.parse(new TextDecoder().decode(Bun.gunzipSync(await res.arrayBuffer())))[cep];
+      return obj ? { cep, ...obj } : null;
+    });
+  } else if (regional && regional !== '-') {
     const { criarClienteCep } = await import(resolve(dist, 'index.min.js'));
     const { tabela } = await Bun.file(resolve(regional, 'config.json')).json();
     for (let i = 0; i < 10; i++)
@@ -57,7 +78,7 @@ try {
         }).buscarCep,
     );
   }
-  if (prototipo) {
+  if (prototipo && regional !== '--json') {
     const { consultar } = await import(resolve(prototipo, 'client.min.js'));
     arquivos.set('/anterior', Bun.file(resolve(prototipo, 'geo.bin')));
     const endpoint = url('/anterior');
@@ -99,7 +120,8 @@ try {
       const got = await buscar(arg);
       const ms = (Bun.nanoseconds() - inicio) / 1e6;
       assert.equal(chamadas, 1);
-      if (teste.nome !== 'regional') assert.equal(bytes, 1024);
+      if (teste.nome !== 'regional')
+        assert.equal(bytes, teste.nome === 'json' ? 2000 : teste.nome === 'range-v2' ? 768 : 1024);
       assert.equal(!!got, !!row, teste.nome + ' ' + cep);
       if (row && got) {
         const campos =
@@ -112,7 +134,12 @@ try {
               typeof got[campo] === 'number' &&
                 Math.abs(Number(got[campo]) - Number(row[campo])) <= 0.000356,
             );
-          } else assert.equal(got[campo], row[campo], teste.nome + ' ' + campo + ' ' + cep);
+          } else
+            assert.equal(
+              teste.nome === 'json' ? (got[campo] ?? null) : got[campo],
+              row[campo],
+              teste.nome + ' ' + campo + ' ' + cep,
+            );
         }
       }
       if (i >= 0) {

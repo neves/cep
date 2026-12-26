@@ -62,3 +62,47 @@ Foram três rodadas de 4.000 consultas por formato com Bun 1.5.0 em HTTP local, 
 As 36.000 consultas medidas fizeram exatamente um pedido cada. Os dez binários regionais foram reproduzidos com o SQLite atual e conferidos byte a byte. O módulo independente ocupa 1.788 bytes minificado e 1.100 com gzip, contra 1.322 e 846 no protótipo. A entrada principal do cliente, que também oferece navegação e busca, permaneceu separada. O formato nacional usa mais armazenamento remoto que o regional em troca da largura fixa e dos campos adicionais.
 
 Apenas 896 páginas precisaram de gzip. A maior usou 882 bytes. Mantidos os textos, o máximo com 100% dos CEPs localizados seria 899, incluindo os 14 bytes reservados. Em dez simulações com 16.231 novos CEPs por cenário, números a até 1.000 posições de um CEP existente, textos copiados desse CEP e espaço para todos os pontos, o maior uso observado foi de 942 bytes. A simulação mede ocupação, sem prever quais endereços serão criados.
+
+## JSON gzip para terminal
+
+Gere o arquivo independente de 511.978.000 bytes na raiz do projeto. A geração preserva o binário Range v1 e substitui o JSON por renomeação somente após concluir todas as páginas.
+
+```sh
+mise exec -- bun run demanda --range-json
+mise exec -- bun src/client-side/validar-range-json.ts
+mise exec -- bun run servir
+```
+
+Em outro terminal, consulte o arquivo com Bash. O CEP deve conter oito dígitos. O prefixo `10#` garante interpretação decimal mesmo com zeros à esquerda.
+
+```bash
+set -o pipefail
+cep=01001000
+url=http://127.0.0.1:4173/range-json-v1.bin
+inicio=$((10#$cep % 255989 * 2000))
+curl -fsS --max-filesize 2000 -H 'Accept-Encoding: identity' \
+  -r "$inicio-$((inicio+1999))" "$url" |
+  gzip -dc | jq --arg cep "$cep" '.[$cep]'
+```
+
+O resultado é um objeto de endereço ou `null`. Para ver a página inteira, remova a etapa do `jq`. Cada chave é o CEP completo e cada valor contém os campos do Range v1 em camelCase, omitindo nulos e arredondando coordenadas para quatro casas decimais. SIAFI zero é preservado. Páginas vazias contêm `{}`.
+
+São 255.989 membros gzip independentes. Cada membro usa o comentário opcional do cabeçalho gzip para preencher os bytes restantes até 2.000. A hospedagem deve entregar o intervalo original sem aplicar outra compressão. Evite `curl --compressed`, pois o servidor pode recomprimir o arquivo inteiro e alterar as posições. O limite de tamanho do curl protege contra respostas completas em servidores que ignoram Range.
+
+## Comparação com o experimento de 768 bytes
+
+Use `mise exec -- bun src/client-side/medir-range.ts ../cep-client/dist --json` para medir v1 e JSON. Um argumento extra opcional aponta para o diretório do cliente experimental `client2.min.js` e requer `.tmp/demanda/range-v2.bin`. O protótipo é local e não faz parte do pacote publicado.
+
+Três rodadas de 4.000 consultas por formato, com 2.035 acertos e 1.965 ausências por rodada. Cada busca fez um GET. A tabela apresenta a mediana dos percentis das rodadas em HTTP local. O JSON foi descompactado no Bun, sem o custo de iniciar processos de terminal.
+
+| Formato | Bytes no arquivo | Bytes por GET | p50 | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Range v1 | 256.000.000 | 1.024 | 0,846 ms | 2,459 ms |
+| Range v2 experimental | 254.629.632 | 768 | 0,750 ms | 1,489 ms |
+| JSON gzip | 511.978.000 | 2.000 | 0,911 ms | 2,189 ms |
+
+Houve variação entre rodadas, por exemplo o p50 do JSON variou de 0,866 a 2,125 ms. Os tempos locais não estimam a latência de produção. A redução de 25% do corpo da v2 é fixa.
+
+A v2 usa CEP módulo 331.549, registros de oito bytes e quatro bytes opcionais de localização. Ela aproveita sete bits do quociente e um bit de SIAFI para a máscara do registro. A maior página usou 717 bytes na base atual e chegaria a 749 bytes com todos os pontos. Na simulação com todos os CEPs localizados e textos de CEPs próximos, o máximo chegou a 758 bytes em dez cenários de crescimento de 1%. Em três cenários por taxa, mesmo testando outras ordenações, os máximos foram 784, 783 e 862 bytes para 5%, 10% e 20%. Por isso o protótipo não substitui a v1.
+
+Veja também a [comparação dos protótipos de 320, 384 e 512 MB](range-v2.md).

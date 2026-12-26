@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import {linhasBloco,linhasExtras} from './pacote.js';
 import {gerar} from './browser';
 
+if (Bun.argv.includes('--range-json')) {
+  const {gerarJson} = await import('./range-json');
+  console.log(gerarJson());
+  process.exit(0);
+}
+
 if (Bun.argv.includes('--range')) {
   const {gerarRange} = await import('./range');
   console.log(gerarRange());
