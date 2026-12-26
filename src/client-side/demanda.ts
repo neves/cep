@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import {linhasBloco,linhasExtras} from './pacote.js';
 import {gerar} from './browser';
 
+if (Bun.argv.includes('--range')) {
+  const {gerarRange} = await import('./range');
+  console.log(gerarRange());
+  process.exit(0);
+}
+
 type Row=[number,string|null,string|null,string|null];
 const db=new Database('dados/cep.sqlite',{readonly:true});
 db.exec('pragma cache_size=-8192;begin');
