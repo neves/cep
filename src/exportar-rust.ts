@@ -168,6 +168,39 @@ class Bitmap {
   }
 }
 
+// O primeiro ID de cada faixa tem como referência o ID nulo (zero).
+class Mudancas {
+  mascara: number[];
+  valores: number[] = [];
+  anterior = 0;
+
+  constructor(total: number) {
+    this.mascara = Array(Math.ceil(total / 8)).fill(0);
+  }
+
+  adicionar(i: number, id: number) {
+    if (id === this.anterior) return;
+    this.mascara[i >> 3] |= 1 << (i & 7);
+    this.valores.push(id);
+    this.anterior = id;
+  }
+
+  escrever(out: number[], largura: number) {
+    for (let byte = 0; byte < largura; byte++)
+      for (const id of this.valores) out.push((id >>> (8 * byte)) & 255);
+  }
+}
+
+function ranks(folhas: number[]) {
+  const saltos: number[] = [];
+  let total = 0;
+  for (const [i, folha] of folhas.entries()) {
+    if (i % 128 === 0) saltos.push(total);
+    for (let v = folha; v; v &= v - 1) total++;
+  }
+  return saltos;
+}
+
 export function exportarRust(db: Database, destino: string, data: number) {
   const cidades = municipios(db);
   const { tabelas: [ruas, bairros], indice, dados } = nomes(db, ['logradouro', 'bairro'], bloco);
@@ -175,6 +208,8 @@ export function exportarRust(db: Database, destino: string, data: number) {
   const complementos = nomes(db, ['complemento'], 256);
   const extras: Uint8Array[] = [];
   const offsets = [0];
+  if (ruas.size > 0xffffff || bairros.size > 0xffff) throw Error('ID excede a largura do CEPB v3');
+  const bases: number[] = [];
   const bitmap = new Bitmap();
   const posicoes = [0];
   const partes: Uint8Array[] = [];
@@ -182,12 +217,15 @@ export function exportarRust(db: Database, destino: string, data: number) {
     WHERE cep >= ? AND cep < ? ORDER BY cep`);
   let total = 0, tamanho = 0;
   for (let inicio = 0; inicio < 100_000_000; inicio += faixa) {
+    bases.push(total);
     const linhas = consulta.values(inicio, inicio + faixa) as Linha[];
     const extra = detalhes(linhas, catalogo, complementos.tabelas[0]);
     extras.push(extra);
     offsets.push(offsets[inicio / faixa] + extra.length);
     if (linhas.length) {
-      let anterior = inicio, grupos = 0;
+      let grupos = 0;
+      const logradouros = new Mudancas(linhas.length);
+      const mudancasBairro = new Mudancas(linhas.length);
       const out: number[] = [];
       for (let i = 0; i < linhas.length;) {
         const ibge = linhas[i][1];
@@ -199,14 +237,18 @@ export function exportarRust(db: Database, destino: string, data: number) {
         for (; i < fim; i++) {
           const [cep, , rua, bairro] = linhas[i];
           bitmap.adicionar(cep);
-          varint(out, cep - anterior);
-          varint(out, rua ? ruas.get(rua)! : 0);
-          varint(out, bairro ? bairros.get(bairro)! : 0);
-          anterior = cep;
+          logradouros.adicionar(i, rua ? ruas.get(rua)! : 0);
+          mudancasBairro.adicionar(i, bairro ? bairros.get(bairro)! : 0);
         }
       }
       const bytes: number[] = [];
       varint(bytes, grupos);
+      varint(out, linhas.length);
+      varint(out, logradouros.valores.length);
+      varint(out, mudancasBairro.valores.length);
+      out.push(...logradouros.mascara, ...mudancasBairro.mascara);
+      logradouros.escrever(out, 3);
+      mudancasBairro.escrever(out, 2);
       const parte = comprimir(bytes.concat(out));
       partes.push(parte);
       tamanho += parte.length;
@@ -214,12 +256,12 @@ export function exportarRust(db: Database, destino: string, data: number) {
     }
     posicoes.push(tamanho);
   }
-  // CEPB v2. Os índices de blocos continuam relativos à respectiva seção.
-  const secoes = [bitmap.bytes(), cidades.dados, indice, dados, u32(posicoes), Buffer.concat(partes),
+  // CEPB v3. Os índices de blocos continuam relativos à respectiva seção.
+  const secoes = [bitmap.bytes(), cidades.dados, indice, dados, u32([...posicoes, ...bases, ...ranks(bitmap.folhas)]), Buffer.concat(partes),
     catalogo.dados, complementos.indice, complementos.dados, u32(offsets), Buffer.concat(extras)];
   const cabecalho = Buffer.alloc(68);
   cabecalho.write('CEPB');
-  cabecalho.writeUInt32LE(2, 4);
+  cabecalho.writeUInt32LE(3, 4);
   cabecalho.writeUInt32LE(total, 8);
   cabecalho.writeUInt32LE(data, 12);
   let offset = cabecalho.length;

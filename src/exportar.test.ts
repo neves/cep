@@ -25,7 +25,7 @@ test('CSV, JSON e Rust preservam o mesmo conjunto de CEPs em ordem', async () =>
 
     const bin = Buffer.from(await Bun.file(dir + '/cep.bin').bytes());
     expect(bin.toString('ascii', 0, 4)).toBe('CEPB');
-    expect(bin.readUInt32LE(4)).toBe(2);
+    expect(bin.readUInt32LE(4)).toBe(3);
     expect(bin.readUInt32LE(8)).toBe(3);
     expect(bin.readUInt32LE(16)).toBe(68);
     expect(bin.readUInt32LE(60)).toBe(bin.length);
@@ -37,9 +37,11 @@ test('CSV, JSON e Rust preservam o mesmo conjunto de CEPs em ordem', async () =>
     const dados = secao(5);
     const faixa = (n: number) => [...Bun.zstdDecompressSync(dados.subarray(
       idx.readUInt32LE(4*n), idx.readUInt32LE(4*n+4)))];
-    expect(idx.length).toBe(4004);
-    expect(faixa(10)).toEqual([1, 1, 2, 0, 1, 1, 1, 2, 1]);
-    expect(faixa(11)).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(idx.length).toBe(8008);
+    expect(idx.readUInt32LE(4004+11*4)).toBe(2);
+    expect(idx.readUInt32LE(8004)).toBe(0);
+    expect(faixa(10)).toEqual([1, 1, 2, 2, 2, 1, 3, 1, 1, 2, 0, 0, 0, 0, 1, 0]);
+    expect(faixa(11)).toEqual([1, 1, 1, 1, 0, 0, 0, 0]);
     expect(secao(2).readUInt32LE(0)).toBe(2);
     expect(secao(7).readUInt32LE(0)).toBe(1);
     expect([...Bun.zstdDecompressSync(secao(8))]).toEqual([1, 0, 3, ...Buffer.from('s/n')]);
