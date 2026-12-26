@@ -11,8 +11,10 @@ export async function auxiliares(){
   await Bun.write(file,res);
  }
  const texto=await file.text();
+ const siafi=new Map<number,number>();
  const ddd=new Map<number,number>();
  for(const r of Papa.parse(texto,{header:true,skipEmptyLines:true}).data as any[]){
+  if(/^\d{1,4}$/.test(r.siafi_id))siafi.set(+r.codigo_ibge,+r.siafi_id);
   if(/^\d{2}$/.test(r.ddd)&&r.codigo_ibge.startsWith(r.codigo_uf))ddd.set(+r.codigo_ibge,+r.ddd);
  }
  if(ddd.size<5500)throw Error('DDD incompleto');
@@ -21,7 +23,7 @@ export async function auxiliares(){
  const consultas=new Map<number,any>();
  const linhas=db.query("select * from consulta order by cep").all() as any[];
  for(const linha of linhas)consultas.set(linha.cep,JSON.parse(linha.resposta));
- db.close();return {ddd,consultas,chave:JSON.stringify([hash,linhas])};
+ db.close();return {ddd,siafi,consultas,chave:JSON.stringify([hash,linhas])};
 }
 export async function verificar(cep:string){
  if(!/^\d{8}$/.test(cep))throw Error('Informe oito dígitos');

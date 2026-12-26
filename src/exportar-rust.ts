@@ -30,12 +30,12 @@ function texto(out: number[], valor: string) {
 }
 
 function municipios(db: Database) {
-  const cidades = db.query(`SELECT DISTINCT municipio,uf,codigo_ibge,ddd FROM cep
-    ORDER BY municipio COLLATE BINARY,uf COLLATE BINARY,codigo_ibge,ddd`).values();
+  const cidades = db.query(`SELECT DISTINCT c.municipio,c.uf,c.codigo_ibge,c.ddd,m.siafi FROM cep c JOIN catalogo_municipio m USING(codigo_ibge)
+    ORDER BY c.municipio COLLATE BINARY,c.uf COLLATE BINARY,c.codigo_ibge,c.ddd`).values();
   const ids = new Map<number, number>();
   const out: number[] = [];
   varint(out, cidades.length);
-  for (const [nome, uf, ibge, ddd] of cidades as [string,string,number,number][]) {
+  for (const [nome, uf, ibge, ddd, siafi] of cidades as [string,string,number,number,number|null][]) {
     if (ids.has(ibge) || !Number.isInteger(ddd) || ddd < 0 || ddd > 255)
       throw Error(`Município incompatível com o formato Rust: ${ibge}`);
     ids.set(ibge, ids.size + 1);
@@ -43,6 +43,9 @@ function municipios(db: Database) {
     texto(out, uf);
     varint(out, ibge);
     out.push(ddd);
+    if (siafi !== null && (!Number.isInteger(siafi) || siafi < 0 || siafi > 9999))
+      throw Error(`SIAFI inválido para o município ${ibge}`);
+    varint(out, siafi === null ? 0 : siafi + 1);
   }
   return { ids, dados: comprimir(out) };
 }
@@ -208,7 +211,7 @@ export function exportarRust(db: Database, destino: string, data: number) {
   const complementos = nomes(db, ['complemento'], 256);
   const extras: Uint8Array[] = [];
   const offsets = [0];
-  if (ruas.size > 0xffffff || bairros.size > 0xffff) throw Error('ID excede a largura do CEPB v3');
+  if (ruas.size > 0xffffff || bairros.size > 0xffff) throw Error('ID excede a largura do CEPB v4');
   const bases: number[] = [];
   const bitmap = new Bitmap();
   const posicoes = [0];
@@ -256,12 +259,12 @@ export function exportarRust(db: Database, destino: string, data: number) {
     }
     posicoes.push(tamanho);
   }
-  // CEPB v3. Os índices de blocos continuam relativos à respectiva seção.
+  // CEPB v4. Os índices de blocos continuam relativos à respectiva seção.
   const secoes = [bitmap.bytes(), cidades.dados, indice, dados, u32([...posicoes, ...bases, ...ranks(bitmap.folhas)]), Buffer.concat(partes),
     catalogo.dados, complementos.indice, complementos.dados, u32(offsets), Buffer.concat(extras)];
   const cabecalho = Buffer.alloc(68);
   cabecalho.write('CEPB');
-  cabecalho.writeUInt32LE(3, 4);
+  cabecalho.writeUInt32LE(4, 4);
   cabecalho.writeUInt32LE(total, 8);
   cabecalho.writeUInt32LE(data, 12);
   let offset = cabecalho.length;

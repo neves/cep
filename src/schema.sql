@@ -15,7 +15,7 @@ CREATE TABLE cep(
  unidade TEXT,
  CHECK((latitude IS NULL)=(longitude IS NULL))
 ) STRICT, WITHOUT ROWID;
-CREATE TABLE catalogo_municipio(codigo_ibge INTEGER PRIMARY KEY, uf TEXT NOT NULL, municipio TEXT NOT NULL, quantidade INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE catalogo_municipio(codigo_ibge INTEGER PRIMARY KEY, uf TEXT NOT NULL, municipio TEXT NOT NULL, quantidade INTEGER NOT NULL, siafi INTEGER) WITHOUT ROWID;
 CREATE INDEX municipio_por_nome ON catalogo_municipio(uf,municipio);
 CREATE TABLE catalogo_uf(uf TEXT PRIMARY KEY, quantidade INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE catalogo_brasil(pais TEXT PRIMARY KEY, quantidade INTEGER NOT NULL) WITHOUT ROWID;

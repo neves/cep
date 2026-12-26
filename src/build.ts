@@ -14,7 +14,7 @@ const lock=new Database('dados/lock.sqlite',{create:true});lock.run('BEGIN EXCLU
 const run=op.run("insert into execucao(status) values('executando')").lastInsertRowid;
 async function construir(){try{
  const lote=await importar();
- const {ddd,consultas,chave}=await auxiliares();
+ const {ddd,siafi,consultas,chave}=await auxiliares();
  const extra=complementares();
  const postais=new Map(correios.registros.map(x=>[x.cep,x]));
  const key=JSON.stringify([JSON.parse(lote),JSON.parse(chave),extra.hash,correios]);
@@ -99,9 +99,11 @@ async function construir(){try{
   db.run(`INSERT OR REPLACE INTO hist.mudanca SELECT ?,c.cep,iif(a.cep is null,'inclusao','alteracao'),iif(a.cep is null,null,${json('a')}),${json('c')} FROM main.cep c LEFT JOIN previa a USING(cep) WHERE a.cep IS NULL OR ${json('a')}!=${json('c')}`,versao);
  }
  db.exec(`CREATE INDEX por_municipio ON cep(codigo_ibge);
- INSERT INTO catalogo_municipio SELECT m.ibge,m.uf,m.nome,count(c.cep) FROM e.municipio m LEFT JOIN cep c ON c.codigo_ibge=m.ibge GROUP BY m.ibge;
+ INSERT INTO catalogo_municipio SELECT m.ibge,m.uf,m.nome,count(c.cep),NULL FROM e.municipio m LEFT JOIN cep c ON c.codigo_ibge=m.ibge GROUP BY m.ibge;
  INSERT INTO catalogo_uf SELECT uf,sum(quantidade) FROM catalogo_municipio GROUP BY uf;
  INSERT INTO catalogo_brasil SELECT 'BR',sum(quantidade) FROM catalogo_uf;`);
+ const salvarSiafi=db.prepare('UPDATE catalogo_municipio SET siafi=? WHERE codigo_ibge=?');
+ for(const [ibge,codigo] of siafi)salvarSiafi.run(codigo,ibge);
  const resumo:any=db.query(`select count(*) total,count(distinct uf) ufs,count(distinct codigo_ibge) municipios,count(logradouro) logradouros,count(ddd) com_ddd,count(unidade) unidades,count(complemento) complementos,count(latitude) coordenadas,count(*) filter(where categoria='localidade') localidades from cep`).get();
  console.log(resumo);
  const erro=db.query(`select 1 where (select quantidade from catalogo_brasil) != (select count(*) from cep)

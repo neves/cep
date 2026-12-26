@@ -8,7 +8,7 @@ function campo(valor: unknown): string {
 }
 
 export async function exportarTexto(db: Database, destino: string, formato: 'csv' | 'json') {
-  const consulta = db.query('SELECT * FROM cep ORDER BY cep');
+  const consulta = db.query('SELECT c.*,m.siafi FROM cep c JOIN catalogo_municipio m USING(codigo_ibge) ORDER BY c.cep');
   const colunas = consulta.columnNames;
   const arquivo = Bun.file(destino).writer();
   let anterior = -1, linhas = 0;
