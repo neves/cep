@@ -170,6 +170,4 @@ Na página principal, abra “Encontrar CEP pelo endereço”. Selecione cidade 
 
 ## Painel público de estatísticas
 
-O comando local `mise exec -- bun run build` valida a base e atualiza o [painel no GitHub Pages](https://neves.github.io/cep/) pela branch `gh-pages`. A publicação usa a sessão autenticada do GitHub CLI e envia apenas o HTML agregado. Se o HTML for idêntico ao da branch, não há commit nem novo deploy.
-
-Se a publicação falhar após o build, execute `mise exec -- bun run publicar-estatisticas` para validar a versão local e tentar o envio novamente. O workflow remoto de atualização da base não usa a sessão local do GitHub CLI.
+O site fica em `gh-pages/` na branch `main`. O comando local `mise exec -- bun run build` valida a base e atualiza apenas `gh-pages/index.html`, preservando a busca em `gh-pages/busca/`. Para regenerar o painel sem refazer o build, execute `mise exec -- bun run publicar-estatisticas`. Revise as alterações antes de incluí-las no commit. Esses comandos não enviam arquivos ao GitHub. O GitHub Actions publica o conteúdo de `gh-pages/` a cada envio para `main` que altere essa pasta ou o workflow `.github/workflows/pages.yml`.
